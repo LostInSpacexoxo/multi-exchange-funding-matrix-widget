@@ -23,7 +23,7 @@ export function credentials(venue: Venue) {
     return value
   }
   const apiKey = required(venue === "hyperliquid" ? "ACCOUNT_ADDRESS" : "API_KEY")
-  const apiSecret = required(venue === "hyperliquid" ? "PRIVATE_KEY" : "API_SECRET")
+  const apiSecret = venue === "hyperliquid" ? required("PRIVATE_KEY") : required("API_SECRET")
   const apiPass = ["bitget", "kucoin", "okx"].includes(venue) ? required("PASSPHRASE") : undefined
   return { apiKey, apiSecret, apiPass, account: createHash("sha256").update(apiKey).digest("hex") }
 }
