@@ -125,11 +125,13 @@ export function fixtureMatrix(symbols = defaultSymbols, timestamp = Date.now()):
       symbol,
       venues.map((venue, i) => {
         const hours = ["hyperliquid", "kraken"].includes(venue) ? 1 : 8
-        const bps = [1.15, 0.46, -0.57, 2.13, -1.62, 0.05, 3.21, 1.71, -0.24, 0.82][(i * 3 + seed) % 10]
+        const factor = base === "ETH" ? 0.62 : base === "SOL" ? 1.43 : 1
+        const bps =
+          factor * [1.15, 0.46, -0.57, 2.13, -1.62, 0.05, 3.21, 1.71, -0.24, 0.82][(i * 3 + seed) % 10]
         return normalize(venue, {
           instrument: instrument(venue, base),
           index,
-          mark: index * (1 + bps / 5000),
+          mark: +(index * (1 + bps / 5000)).toPrecision(10),
           rate: (bps * hours) / 80000,
           hours,
           next: (Math.floor(timestamp / hour / hours) + 1) * hours * hour,
