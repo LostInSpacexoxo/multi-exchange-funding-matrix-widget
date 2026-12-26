@@ -50,7 +50,9 @@ export interface Matrix {
 }
 export function normalize(venue: Venue, q: Quote): Funding {
   if (
+    typeof q.instrument !== "string" ||
     !q.instrument ||
+    !Number.isFinite(new Date(q.next).getTime()) ||
     ![q.mark, q.index, q.hours, q.next, q.contractSize].every((n) => Number.isFinite(n) && n > 0) ||
     !Number.isFinite(q.rate) ||
     q.hours > 24
@@ -60,7 +62,8 @@ export function normalize(venue: Venue, q: Quote): Funding {
   const basisBps = (q.mark / q.index - 1) * 10000
   const apr = bps * 10.95
   if (![bps, basisBps, apr].every(Number.isFinite)) throw Error("Invalid metrics")
-  const a = Math.abs(bps)
+  // Decimal rates such as 0.0003 can land just below a bucket boundary in binary.
+  const a = Number(Math.abs(bps).toPrecision(14))
   return {
     ...q,
     venue,
@@ -68,25 +71,40 @@ export function normalize(venue: Venue, q: Quote): Funding {
     bps,
     apr,
     basisBps,
-    heat: Math.sign(bps) * (a < 0.1 ? 0 : a < 1 ? 1 : a < 3 ? 2 : 3),
+    heat: a < 0.1 ? 0 : Math.sign(bps) * (a < 1 ? 1 : a < 3 ? 2 : 3),
   }
 }
 function row(symbol: string, cells: Cell[]) {
   const rates = cells.flatMap((c) => (c.status === "ok" ? [c.bps] : []))
   return { symbol, cells, spreadBps: rates.length < 2 ? null : Math.max(...rates) - Math.min(...rates) }
 }
-export async function buildMatrix(symbols: string[], sources: Sources): Promise<Matrix> {
+// Include multi-request adapters and injected readers in the snapshot deadline.
+export async function buildMatrix(
+  symbols: string[],
+  sources: Sources,
+  timeoutMs = 17000,
+): Promise<Matrix> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw Error("Invalid snapshot timeout")
   const timestamp = Date.now()
   const rows = await Promise.all(
     parseSymbols(symbols).map(async (symbol) => {
       const cells = await Promise.all(
         venues.map(async (venue): Promise<Cell> => {
+          const read = sources[venue]
+          if (!read) return { venue, status: "unavailable" }
+          let timer: ReturnType<typeof setTimeout> | undefined
           try {
-            const q = await sources[venue]?.(symbol.split("/")[0])
+            const deadline = new Promise<never>((_, reject) => {
+              timer = setTimeout(() => reject(Error("Quote timeout")), timeoutMs)
+            })
+            const q = await Promise.race([read(symbol.split("/")[0]), deadline])
             if (!q || q === "spot-only") return { venue, status: q ?? "unavailable" }
             return normalize(venue, q)
-          } catch {
-            return { venue, status: "error" }
+          } catch (error) {
+            const status = (error as { status?: number } | null)?.status
+            return { venue, status: status === 404 ? "unavailable" : "error" }
+          } finally {
+            clearTimeout(timer)
           }
         }),
       )

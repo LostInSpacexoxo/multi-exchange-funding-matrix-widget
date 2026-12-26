@@ -48,3 +48,35 @@ test("strict canonical inputs, labelled deterministic fixtures and safe CSV", ()
   m.rows[0].symbol = ' \t=SUM(1,2)"'
   assert.match(asCsv(m), /"' \t=SUM\(1,2\)"""/)
 })
+test("a hung reader or missing product leaves fast quotes intact", async () => {
+  const [row] = (
+    await buildMatrix(
+      ["SOL/USDT"],
+      {
+        binance: async () => sample,
+        bybit: async () => new Promise(() => {}),
+        okx: async () => {
+          throw Object.assign(Error(), { status: 404 })
+        },
+      },
+      10,
+    )
+  ).rows
+  assert.deepEqual(
+    row.cells.slice(0, 3).map((c) => c.status),
+    ["ok", "error", "unavailable"],
+  )
+  assert.equal(row.spreadBps, null)
+})
+test("heat thresholds are symmetric and a missing index cannot enter a spread", () => {
+  for (const bps of [-3, -1, -0.1, -0.01, 0, 0.01, 0.1, 1, 3]) {
+    const heat = normalize("okx", { ...sample, hours: 8, rate: bps / 10000 }).heat
+    assert.equal(
+      heat,
+      Math.abs(bps) < 0.1
+        ? 0
+        : Math.sign(bps) * (Math.abs(bps) === 0.1 ? 1 : Math.abs(bps) === 1 ? 2 : 3),
+    )
+  }
+  assert.throws(() => normalize("okx", { ...sample, index: 0 }))
+})
