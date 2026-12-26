@@ -98,21 +98,21 @@ export async function buildMatrix(symbols: string[], sources: Sources): Promise<
 export function instrument(venue: Venue, base: string) {
   switch (venue) {
     case "kraken":
-      return "PF_" + (base === "BTC" ? "XBT" : base) + "USD"
+      return `PF_${base === "BTC" ? "XBT" : base}USD`
     case "coinbase":
-      return base + "_USDC-PERPETUAL"
+      return `${base}_USDC-PERPETUAL`
     case "gateio":
-      return base + "_USDT"
+      return `${base}_USDT`
     case "htx":
-      return base + "-USDT"
+      return `${base}-USDT`
     case "okx":
-      return base + "-USDT-SWAP"
+      return `${base}-USDT-SWAP`
     case "hyperliquid":
       return base
     case "kucoin":
-      return (base === "BTC" ? "XBT" : base) + "USDTM"
+      return `${base === "BTC" ? "XBT" : base}USDTM`
     default:
-      return base + "USDT"
+      return `${base}USDT`
   }
 }
 export function fixtureMatrix(symbols = defaultSymbols, timestamp = Date.now()): Matrix {
@@ -143,7 +143,7 @@ export function fixtureMatrix(symbols = defaultSymbols, timestamp = Date.now()):
 function csv(value: string | number) {
   if (typeof value === "number") return String(value)
   const prefix = /^\s*[+@=-]|^[\t\r\n]/.test(value) ? "'" : ""
-  return '"' + prefix + value.replaceAll('"', '""') + '"'
+  return `"${prefix}${value.replaceAll('"', '""')}"`
 }
 export function asCsv(matrix: Matrix) {
   return [

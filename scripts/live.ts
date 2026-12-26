@@ -10,7 +10,7 @@ for (const c of matrix.rows[0].cells) {
   console.log(
     c.venue,
     passed ? "PASS" : "FAIL",
-    c.status === "ok" ? c.instrument + " " + c.bps.toFixed(4) + " bps/8h" : c.status,
+    c.status === "ok" ? `${c.instrument} ${c.bps.toFixed(4)} bps/8h` : c.status,
   )
   if (!passed) process.exitCode = 1
 }

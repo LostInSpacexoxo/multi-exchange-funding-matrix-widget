@@ -79,7 +79,7 @@ export function publicSources(): Required<Sources> {
       const [[f], [p], [i], [spec]] = await Promise.all([
         okx.getFundingRate({ instId }),
         okx.getMarkPrice(params),
-        okx.getIndexTickers({ instId: base + "-USDT" }),
+        okx.getIndexTickers({ instId: `${base}-USDT` }),
         okx.getInstruments(params),
       ])
       if (!f || !spec || spec.ctValCcy !== base) return null
@@ -202,7 +202,7 @@ export function publicSources(): Required<Sources> {
     },
     async kraken(base) {
       const symbol = instrument("kraken", base)
-      const q = (await kraken()).find((t) => t.symbol === symbol || t.symbol === "PF_" + base + "USD")
+      const q = (await kraken()).find((t) => t.symbol === symbol || t.symbol === `PF_${base}USD`)
       if (!q || q.suspended) return null
       const index = number(q.indexPrice)
       return {
