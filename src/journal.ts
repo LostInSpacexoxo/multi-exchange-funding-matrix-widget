@@ -31,18 +31,32 @@ async function locked<T>(
       if (e.code === "ENOENT") return "[]"
       throw Error("Cannot read journal")
     })
-    const entries: RecordEntry[] = JSON.parse(raw)
+    let entries: RecordEntry[]
+    try {
+      entries = JSON.parse(raw)
+    } catch {
+      throw Error("Invalid journal")
+    }
+    if (!Array.isArray(entries)) throw Error("Invalid journal")
+    const references = new Set<string>()
     for (const e of entries) {
       if (
+        !e?.leg ||
         !Number.isSafeInteger(e.time) ||
+        e.time <= 0 ||
+        references.has(e.ref) ||
+        (e.status === "owned" && !validId(e.id)) ||
         !Number.isFinite(e.leg.notional) ||
         e.leg.notional <= 0 ||
         !venues.includes(e.leg.venue) ||
         !["pending", "owned", "cancel-requested", "not-sent", "closed"].includes(e.status) ||
+        typeof e.ref !== "string" ||
         !e.ref ||
-        !e.account
+        typeof e.account !== "string" ||
+        !/^[a-f0-9]{64}$/.test(e.account)
       )
         throw Error("Invalid journal")
+      references.add(e.ref)
     }
     async function save() {
       const tmp = join(dir, randomUUID())

@@ -75,7 +75,15 @@ test("journal requires both keys, reserves before send, caps, locks, partial fai
     /Session/,
   )
   const current = await read()
-  const replace = async (count: number) => writeFile(file, JSON.stringify(Array(count).fill(current[0])))
+  const replace = async (count: number) =>
+    writeFile(
+      file,
+      JSON.stringify(Array.from({ length: count }, () => ({ ...current[0], ref: randomUUID() }))),
+    )
+  for (const broken of ["{", "null", JSON.stringify([current[1], current[1]]), JSON.stringify([{}])]) {
+    await writeFile(file, broken)
+    await assert.rejects(submitPair(legs, expires, dir, send), /Invalid journal/)
+  }
   await replace(4)
   await assert.rejects(submitPair(legs, expires, dir, send), /Open order/)
   await replace(25)
